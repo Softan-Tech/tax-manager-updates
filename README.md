@@ -21,8 +21,8 @@ Confirm whether browser access is local or over the LAN. For LAN access, use the
 After the approved installation, run the post-install checklist at https://github.com/Softan-Tech/tax-manager-updates/blob/main/README.md#post-install-checklist. Verify the expected company and records where applicable and report the checklist results.
 ```
 
-- [Windows install Agent Skill](https://github.com/Softan-Tech/tax-manager-updates/releases/download/stable/tax-manager-windows-install-skill.zip)
-- [2.1.0 Windows x64 bootstrap ZIP](https://github.com/Softan-Tech/tax-manager-updates/releases/download/stable/tax-manager-v2.1.0-WINDOWS-X64-BOOTSTRAP.zip)
+- [Windows install Agent Skill](https://github.com/Softan-Tech/tax-manager-updates/releases/download/stable/tax-manager-v2.1.2-windows-install-skill.zip)
+- [2.1.2 Windows x64 bootstrap ZIP](https://github.com/Softan-Tech/tax-manager-updates/releases/download/stable/tax-manager-v2.1.2-WINDOWS-X64-BOOTSTRAP.zip)
 
 The bootstrap requires Node.js 24 x64 and Yarn Classic 1.22. Use the signed checksums and public key described in the Agent Skill to verify the download.
 
