@@ -5,15 +5,15 @@ separately in a private repository. This repository does not contain application
 
 ## Install with a Windows agent
 
-Give the agent the [stable release](https://github.com/Softan-Tech/tax-manager-updates/releases/tag/stable) link and this prompt.
+Give the Windows agent this page and the server address. Use this prompt.
 
-> Set up TaxManager on this Windows server using the [fresh NSSM setup](https://github.com/Softan-Tech/tax-manager-updates/blob/main/README.md#fresh-nssm-setup). Use the host and database I specify. Install the services, open Setup on the sign-in page, switch the primary database, then sign in and configure the company's ERP connection and DigiTax credentials. Show me the proposed changes together for approval and ask for missing inputs as needed. Let me enter credentials in the app. Report the first failing step if you get blocked.
+> Do the five **Fresh NSSM setup** steps below on this machine. If the current bootstrap is already extracted, start there. Show me the download or extracted folder, exact file edit, installer command, and database target together for approval. Once approved, do the install and open the browser. Let me enter credentials when prompted. If a step fails, show me the exact error and stop there.
 
 ## Fresh NSSM setup
 
-Use this for a first NSSM install with a new TaxManager database, including when an old standalone copy of TaxManager is present. You need Windows x64, Node.js 24 LTS x64, and Yarn Classic 1.22.
+This is the first NSSM install with a new TaxManager database, even if there is an older standalone copy. You need Windows x64, Node.js 24 LTS x64, and Yarn Classic 1.22.
 
-1. Download the current **Windows x64 bootstrap ZIP** linked in the [stable release notes](https://github.com/Softan-Tech/tax-manager-updates/releases/tag/stable) and extract it into its own folder.
+1. Use the extracted current bootstrap folder if available. Otherwise, download the **Windows x64 bootstrap ZIP** linked in the [stable release notes](https://github.com/Softan-Tech/tax-manager-updates/releases/tag/stable) and extract it.
 2. Create or edit `ecosystem.config.js` in the extracted folder next to `tools`. Set `host` below to the server's assigned LAN IP, or `127.0.0.1` for access on the server only.
 
    ```js
@@ -44,13 +44,15 @@ Use this for a first NSSM install with a new TaxManager database, including when
 4. Open `http://<host>:5173/`. From the sign-in page, open **Setup → Primary DB**, enter the intended TaxManager database settings, and click **Save Runtime DB**. This initializes the database and saves the connection. Wait for the backend to come back online, or restart `TaxManagerServer` if the page asks you to.
 5. Sign in. In **Companies**, configure the company's ERP database and DigiTax API credentials.
 
-If the plan includes reusing a populated TaxManager primary database that needs a schema upgrade, use `.agents/skills/tax-manager-windows-upgrade/SKILL.md` in the extracted ZIP before connecting it. The company's ERP database stays part of step 5.
-
 ## Post-install checklist
 
 - Open the UI at the intended address and verify sign-in, the active primary DB, and the company settings. For a LAN install, verify access from a LAN workstation.
 - From the UI address, check that `/api/v1/health-check` reports `online` and `/config.js` uses `VITE_API_URL: window.location.origin`. Both `TaxManagerServer` and `TaxManagerUI` should be running.
 - From the installed `tools\nssm` directory, run `tax-manager-service.cmd updates-check` to confirm the installed version and stable feed. The `TaxManagerUpdater` scheduled task handles automatic updates.
+
+## Upgrading an existing database
+
+If the operator requests a schema upgrade of an existing populated TaxManager primary database, follow `.agents/skills/tax-manager-windows-upgrade/SKILL.md` in the bootstrap ZIP before connecting it.
 
 ## Automatic web updates
 
