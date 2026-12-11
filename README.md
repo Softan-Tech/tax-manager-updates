@@ -5,66 +5,52 @@ separately in a private repository. This repository does not contain application
 
 ## Install with a Windows agent
 
-Give your agent the [stable release](https://github.com/Softan-Tech/tax-manager-updates/releases/tag/stable) link. The release points back to this section. For a guided installation, paste the prompt below into the agent running on the client's Windows machine.
+Give the agent the [stable release](https://github.com/Softan-Tech/tax-manager-updates/releases/tag/stable) link and this prompt.
 
-```text
-Set up TaxManager Windows NSSM on this machine using the stable release at https://github.com/Softan-Tech/tax-manager-updates/releases/tag/stable.
+> Set up TaxManager on this Windows server using the [fresh NSSM setup](https://github.com/Softan-Tech/tax-manager-updates/blob/main/README.md#fresh-nssm-setup). Use the host and database I specify. Install the services, open Setup on the sign-in page, switch the primary database, then sign in and configure the company's ERP connection and DigiTax credentials. Show me the proposed changes together for approval and ask for missing inputs as needed. Let me enter credentials in the app. Report the first failing step if you get blocked.
 
-Before every action, including read-only inventory, show me the exact command or action, the target machine or files, and any downtime or rollback steps. Wait for my approval. Keep credentials and client data out of the transcript.
+## Fresh NSSM setup
 
-Check the existing installation, version, NSSM service paths and ports, and updater enrollment. For a fresh install, read tax-manager-windows-install/SKILL.md from the Windows install Agent Skill and follow its instructions to verify and use the signed bootstrap.
+Use this for a first NSSM install with a new TaxManager database, including when an old standalone copy of TaxManager is present. You need Windows x64, Node.js 24 LTS x64, and Yarn Classic 1.22.
 
-For an existing client who needs the bootstrap, follow .agents/skills/tax-manager-windows-upgrade/SKILL.md inside the ZIP. Preserve the site's service and network settings. Verify the application, runtime configuration, and primary database backups and check migration status before requesting install approval. If the client already has the stable updater, check for updates from the installed copy and ask for approval before restarting services.
+1. Download the current **Windows x64 bootstrap ZIP** linked in the [stable release notes](https://github.com/Softan-Tech/tax-manager-updates/releases/tag/stable) and extract it into its own folder.
+2. Create or edit `ecosystem.config.js` in the extracted folder next to `tools`. Set `host` below to the server's assigned LAN IP, or `127.0.0.1` for access on the server only.
 
-Confirm whether browser access is local or over the LAN. For LAN access, use the approved server address in PUBLIC_HOST and TAX_MANAGER_UI_HOST. Keep the API on loopback with SERVER_HOST=127.0.0.1, SERVER_PORT=5277, and VITE_API_URL=http://127.0.0.1:5277. Set these during service installation so the addresses persist across updates. The UI service generates /config.js at runtime.
+   ```js
+   const host = '192.168.1.20'
 
-After the approved installation, run the post-install checklist at https://github.com/Softan-Tech/tax-manager-updates/blob/main/README.md#post-install-checklist. Verify the expected company and records where applicable and report the checklist results.
-```
+   module.exports = {
+     apps: [
+       {
+         name: 'tax-manager-server',
+         env: {
+           SERVER_HOST: host,
+           SERVER_PORT: 5277,
+           PUBLIC_HOST: host,
+           VITE_API_URL: `http://${host}:5277`,
+         },
+       },
+       {
+         name: 'tax-manager-ui',
+         env: { TAX_MANAGER_UI_HOST: host, TAX_MANAGER_UI_PORT: 5173 },
+       },
+     ],
+   }
+   ```
 
-- [Windows install Agent Skill](https://github.com/Softan-Tech/tax-manager-updates/releases/download/stable/tax-manager-v2.1.2-windows-install-skill.zip)
-- [2.1.2 Windows x64 bootstrap ZIP](https://github.com/Softan-Tech/tax-manager-updates/releases/download/stable/tax-manager-v2.1.2-WINDOWS-X64-BOOTSTRAP.zip)
+   NSSM uses this API URL for the UI's upstream connection. TaxManagerUI generates the browser's `/config.js` automatically so browser requests use the same origin as the UI.
 
-The bootstrap requires Node.js 24 x64 and Yarn Classic 1.22. Use the signed checksums and public key described in the Agent Skill to verify the download.
+3. From the extracted folder, run `tools\nssm\install-tax-manager.cmd` in an Administrator Command Prompt.
+4. Open `http://<host>:5173/`. From the sign-in page, open **Setup → Primary DB**, enter the intended TaxManager database settings, and click **Save Runtime DB**. This initializes the database and saves the connection. Wait for the backend to come back online, or restart `TaxManagerServer` if the page asks you to.
+5. Sign in. In **Companies**, configure the company's ERP database and DigiTax API credentials.
+
+If the plan includes reusing a populated TaxManager primary database that needs a schema upgrade, use `.agents/skills/tax-manager-windows-upgrade/SKILL.md` in the extracted ZIP before connecting it. The company's ERP database stays part of step 5.
 
 ## Post-install checklist
 
-Run these read-only checks after installation and repeat them after the first automatic update. Ask the operator to approve the commands and browser checks before running them. Use the verified installation path and the actual UI and backend addresses for this site.
-
-1. **Check services and version.** Both `TaxManagerServer` and `TaxManagerUI` should be `Running`. Record the installed version and confirm that `TaxManagerUpdater` is enabled.
-2. **Check both paths to the API.** The direct backend and the UI's proxied `/api/v1/health-check` should both return `online`. The UI's own `/health` should return `ok`.
-3. **Check the served configuration.** Request `/config.js` from the URL users will open. Expect HTTP 200, `X-Tax-Manager-Service: ui`, and `VITE_API_URL: window.location.origin` in the response. This checks what the browser actually receives.
-4. **Check the browser and updater.** Open the sign-in page at the intended UI address. In the browser's Network panel, confirm that `config.js` loads and an `/api/v1/` request goes to that same origin. For LAN access, repeat this step from an intended LAN workstation. Mark LAN access unverified if you could only check from the server. Run `updates-check` and record the version offered or the `Already running` result.
-
-Default-path PowerShell example for the server. Set `$ui` to the site's actual LAN URL for a LAN install, and adjust `$api` and `$install` for custom settings.
-
-```powershell
-$install = Join-Path $env:ProgramFiles 'TaxManager'
-$ui = 'http://localhost:5173'
-$api = 'http://127.0.0.1:5277'
-
-Get-Service TaxManagerServer,TaxManagerUI
-Get-ScheduledTask -TaskName TaxManagerUpdater | Select-Object TaskName,State
-(Get-Content -LiteralPath (Join-Path $install 'package.json') -Raw | ConvertFrom-Json).version
-Invoke-RestMethod "$ui/health"
-Invoke-RestMethod "$api/api/v1/health-check"
-Invoke-RestMethod "$ui/api/v1/health-check"
-
-$config = Invoke-WebRequest "$ui/config.js" -UseBasicParsing
-$scriptText = if ($config.Content -is [byte[]]) {
-    [Text.Encoding]::UTF8.GetString($config.Content)
-} else {
-    [string]$config.Content
-}
-[pscustomobject]@{
-    ConfigStatus = $config.StatusCode
-    ServedBy = $config.Headers['X-Tax-Manager-Service']
-    UsesBrowserOrigin = $scriptText -match 'VITE_API_URL\s*:\s*window\.location\.origin'
-}
-
-& (Join-Path $install 'tools\nssm\tax-manager-service.cmd') updates-check
-```
-
-Report the intended UI URL, service states, installed version, direct and proxied health, the served configuration result, LAN verification, and the updater result. If any check fails, report the failing URL or command before proposing a change.
+- Open the UI at the intended address and verify sign-in, the active primary DB, and the company settings. For a LAN install, verify access from a LAN workstation.
+- From the UI address, check that `/api/v1/health-check` reports `online` and `/config.js` uses `VITE_API_URL: window.location.origin`. Both `TaxManagerServer` and `TaxManagerUI` should be running.
+- From the installed `tools\nssm` directory, run `tax-manager-service.cmd updates-check` to confirm the installed version and stable feed. The `TaxManagerUpdater` scheduled task handles automatic updates.
 
 ## Automatic web updates
 
