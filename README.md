@@ -3,19 +3,44 @@
 Public Windows installers and update artifacts for TaxManager. Application source is maintained
 separately in a private repository. This repository does not contain application source or client data.
 
+## Install with a Windows agent
+
+Give your agent the [stable release](https://github.com/Softan-Tech/tax-manager-updates/releases/tag/stable) link. The release points back to this section. For a guided installation, paste the prompt below into the agent running on the client's Windows machine.
+
+```text
+Set up TaxManager Windows NSSM on this machine using the stable release at https://github.com/Softan-Tech/tax-manager-updates/releases/tag/stable.
+
+Before every action, including read-only inventory, show me the exact command or action, the target machine or files, and any downtime or rollback steps. Wait for my approval. Keep credentials and client data out of the transcript.
+
+Check the existing installation, version, NSSM service paths and ports, and updater enrollment. For a fresh install, read tax-manager-windows-install/SKILL.md from the Windows install Agent Skill and follow its instructions to verify and use the signed bootstrap.
+
+For an existing client who needs the bootstrap, follow .agents/skills/tax-manager-windows-upgrade/SKILL.md inside the ZIP. Preserve the site's service and network settings. Verify the application, runtime configuration, and primary database backups and check migration status before requesting install approval. If the client already has the stable updater, check for updates from the installed copy and ask for approval before restarting services.
+
+After the approved installation, verify both NSSM services, the expected company and records where applicable, and the signed stable update check. Report the installed version, service status, and updater result.
+```
+
+- [Windows install Agent Skill](https://github.com/Softan-Tech/tax-manager-updates/releases/download/stable/tax-manager-windows-install-skill.zip)
+- [2.1.0 Windows x64 bootstrap ZIP](https://github.com/Softan-Tech/tax-manager-updates/releases/download/stable/tax-manager-v2.1.0-WINDOWS-X64-BOOTSTRAP.zip)
+
+The bootstrap requires Node.js 24 x64 and Yarn Classic 1.22. Use the signed checksums and public key described in the Agent Skill to verify the download.
+
+## Automatic web updates
+
+With enrollment enabled, the `TaxManagerUpdater` task checks the stable feed hourly and applies eligible updates during its configured local maintenance hour. The default window is 02:00–02:59. Run `tax-manager-service.cmd updates-check` from the installed `tools\nssm` directory to verify the feed and learn whether an update is available.
+
+The updater applies a higher version when the signed stable manifest, the Windows runtime, and the installed migration catalog match the release requirements. A release with a changed migration catalog goes through a manual upgrade with a verified database backup.
+
 ## Downloads and Feeds
 
 Use the [stable release](https://github.com/Softan-Tech/tax-manager-updates/releases/tag/stable)
-to download the desktop installer or the web-services setup wizard.
+to download the Windows NSSM bootstrap and see the current release assets.
 
 - Desktop update feed: `https://github.com/Softan-Tech/tax-manager-updates/releases/download/stable`
 - Signed web manifest: `https://github.com/Softan-Tech/tax-manager-updates/releases/download/stable/latest-web.json`
 - Desktop metadata: `latest.yml`; associated versioned `.exe` and `.blockmap` files.
 - Web metadata: `latest-web.json`; associated versioned update ZIP and `TaxManager-Web-VERSION-Setup.exe`.
 
-Clients do not need GitHub credentials. Initial channel setup contains no binaries: downloads and
-automatic updates become available only after a tested release is published. Never use placeholder
-update metadata.
+Clients can download the public release assets without GitHub credentials.
 
 ## Maintainer Publishing Rules
 
@@ -25,7 +50,7 @@ update metadata.
 3. Upload versioned binaries first. Never replace existing versioned assets with different builds.
 4. Upload the matching latest metadata last (`--clobber` is permitted only for channel metadata).
 5. Keep desktop and web assets together on `stable`; publishing one must not delete the other.
-6. Publish only backward-compatible migrations through OTA. Retain recovery binaries and backups.
+6. Keep the migration catalog identical for automatic web updates. Retain recovery binaries and backups.
 
 Example: `gh release upload stable VERSIONED_FILE --repo Softan-Tech/tax-manager-updates`.
 After verifying uploads, replace `latest.yml` or `latest-web.json` on that release.
