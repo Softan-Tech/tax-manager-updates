@@ -18,13 +18,53 @@ For an existing client who needs the bootstrap, follow .agents/skills/tax-manage
 
 Confirm whether browser access is local or over the LAN. For LAN access, use the approved server address in PUBLIC_HOST and TAX_MANAGER_UI_HOST. Keep the API on loopback with SERVER_HOST=127.0.0.1, SERVER_PORT=5277, and VITE_API_URL=http://127.0.0.1:5277. Set these during service installation so the addresses persist across updates. The UI service generates /config.js at runtime.
 
-After the approved installation, verify both NSSM services, the expected company and records where applicable, and the signed stable update check. Report the installed version, service status, and updater result.
+After the approved installation, run the post-install checklist at https://github.com/Softan-Tech/tax-manager-updates/blob/main/README.md#post-install-checklist. Verify the expected company and records where applicable and report the checklist results.
 ```
 
 - [Windows install Agent Skill](https://github.com/Softan-Tech/tax-manager-updates/releases/download/stable/tax-manager-windows-install-skill.zip)
 - [2.1.0 Windows x64 bootstrap ZIP](https://github.com/Softan-Tech/tax-manager-updates/releases/download/stable/tax-manager-v2.1.0-WINDOWS-X64-BOOTSTRAP.zip)
 
 The bootstrap requires Node.js 24 x64 and Yarn Classic 1.22. Use the signed checksums and public key described in the Agent Skill to verify the download.
+
+## Post-install checklist
+
+Run these read-only checks after installation and repeat them after the first automatic update. Ask the operator to approve the commands and browser checks before running them. Use the verified installation path and the actual UI and backend addresses for this site.
+
+1. **Check services and version.** Both `TaxManagerServer` and `TaxManagerUI` should be `Running`. Record the installed version and confirm that `TaxManagerUpdater` is enabled.
+2. **Check both paths to the API.** The direct backend and the UI's proxied `/api/v1/health-check` should both return `online`. The UI's own `/health` should return `ok`.
+3. **Check the served configuration.** Request `/config.js` from the URL users will open. Expect HTTP 200, `X-Tax-Manager-Service: ui`, and `VITE_API_URL: window.location.origin` in the response. This checks what the browser actually receives.
+4. **Check the browser and updater.** Open the sign-in page at the intended UI address. In the browser's Network panel, confirm that `config.js` loads and an `/api/v1/` request goes to that same origin. For LAN access, repeat this step from an intended LAN workstation. Mark LAN access unverified if you could only check from the server. Run `updates-check` and record the version offered or the `Already running` result.
+
+Default-path PowerShell example for the server. Set `$ui` to the site's actual LAN URL for a LAN install, and adjust `$api` and `$install` for custom settings.
+
+```powershell
+$install = Join-Path $env:ProgramFiles 'TaxManager'
+$ui = 'http://localhost:5173'
+$api = 'http://127.0.0.1:5277'
+
+Get-Service TaxManagerServer,TaxManagerUI
+Get-ScheduledTask -TaskName TaxManagerUpdater | Select-Object TaskName,State
+(Get-Content -LiteralPath (Join-Path $install 'package.json') -Raw | ConvertFrom-Json).version
+Invoke-RestMethod "$ui/health"
+Invoke-RestMethod "$api/api/v1/health-check"
+Invoke-RestMethod "$ui/api/v1/health-check"
+
+$config = Invoke-WebRequest "$ui/config.js" -UseBasicParsing
+$scriptText = if ($config.Content -is [byte[]]) {
+    [Text.Encoding]::UTF8.GetString($config.Content)
+} else {
+    [string]$config.Content
+}
+[pscustomobject]@{
+    ConfigStatus = $config.StatusCode
+    ServedBy = $config.Headers['X-Tax-Manager-Service']
+    UsesBrowserOrigin = $scriptText -match 'VITE_API_URL\s*:\s*window\.location\.origin'
+}
+
+& (Join-Path $install 'tools\nssm\tax-manager-service.cmd') updates-check
+```
+
+Report the intended UI URL, service states, installed version, direct and proxied health, the served configuration result, LAN verification, and the updater result. If any check fails, report the failing URL or command before proposing a change.
 
 ## Automatic web updates
 
