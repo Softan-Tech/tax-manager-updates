@@ -16,6 +16,8 @@ Check the existing installation, version, NSSM service paths and ports, and upda
 
 For an existing client who needs the bootstrap, follow .agents/skills/tax-manager-windows-upgrade/SKILL.md inside the ZIP. Preserve the site's service and network settings. Verify the application, runtime configuration, and primary database backups and check migration status before requesting install approval. If the client already has the stable updater, check for updates from the installed copy and ask for approval before restarting services.
 
+Confirm whether browser access is local or over the LAN. For LAN access, use the approved server address in PUBLIC_HOST and TAX_MANAGER_UI_HOST. Keep the API on loopback with SERVER_HOST=127.0.0.1, SERVER_PORT=5277, and VITE_API_URL=http://127.0.0.1:5277. Set these during service installation so the addresses persist across updates. The UI service generates /config.js at runtime.
+
 After the approved installation, verify both NSSM services, the expected company and records where applicable, and the signed stable update check. Report the installed version, service status, and updater result.
 ```
 
