@@ -1,0 +1,33 @@
+name: Windows stable 2.1.2 verification
+on:
+  push:
+    branches: [validation/windows-v2.1.2]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    name: Windows ${{ matrix.scenario }}
+    runs-on: windows-2025
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [fresh, upgrade, rollback]
+    env:
+      SMOKE_SCENARIO: ${{ matrix.scenario }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          architecture: x64
+      - name: Install Yarn Classic
+        shell: pwsh
+        run: |
+          npm install --global yarn@1.22.22
+          if ($LASTEXITCODE -ne 0) { throw 'Unable to install Yarn Classic.' }
+      - name: Test signed release inputs on Windows
+        shell: pwsh
+        run: ./.github/windows-v2.1.2/smoke.ps1
