@@ -11,7 +11,7 @@ Give the Windows agent this page and the server address. Use this prompt.
 
 ## Fresh NSSM setup
 
-This is the first NSSM install with a new TaxManager database, even if there is an older standalone copy. You need Windows x64, Node.js 24 LTS x64, and Yarn Classic 1.22.
+This is the first NSSM install with a new TaxManager database, even if there is an older standalone copy. You need Windows x64, Node.js 24 or newer x64, and Yarn Classic 1.22. Use the installed Node if it meets the requirement. If the installer reports Node is missing or incompatible, ask the operator to [download and install a compatible version](https://nodejs.org/en/download) before proceeding.
 
 1. Use the extracted current bootstrap folder if available. Otherwise, download the **Windows x64 bootstrap ZIP** linked in the [stable release notes](https://github.com/Softan-Tech/tax-manager-updates/releases/tag/stable) and extract it.
 2. Create or edit `ecosystem.config.js` in the extracted folder next to `tools`. Set `host` below to the server's assigned LAN IP, or `127.0.0.1` for access on the server only.
@@ -54,13 +54,22 @@ If the file-based switch fails, report the error with credentials removed. If th
 
 ## Post-install checklist
 
-- Give the operator the UI address to verify sign-in and company setup. For a LAN install, they can verify access from a LAN workstation.
-- From the UI address, check that `/api/v1/health-check` reports `online` and `/config.js` uses `VITE_API_URL: window.location.origin`. Both `TaxManagerServer` and `TaxManagerUI` should be running.
-- From the installed `tools\nssm` directory, run `tax-manager-service.cmd updates-check` to confirm the installed version and stable feed. The `TaxManagerUpdater` scheduled task handles automatic updates.
+Open the app once. If the setup fails or the app is unreachable, use the installer error to decide what to check. Start with the service named in the error or with `/api/v1/health-check` from the UI address. Use `tax-manager-service.cmd updates-check` when diagnosing updater enrollment or feed access.
 
 ## Upgrading an existing database
 
-If the operator requests a schema upgrade of an existing populated TaxManager primary database, follow `.agents/skills/tax-manager-windows-upgrade/SKILL.md` in the bootstrap ZIP before connecting it.
+For a populated TaxManager primary database, agree on the target and downtime and take a restorable backup before the incoming release connects.
+
+- If the installation already uses the intended database, keep its runtime configuration and install the incoming release. The app runs pending migrations at startup.
+- If you are changing the primary database, open the incoming release's **Setup → Primary DB** page and use **Save Runtime DB**. The app runs pending migrations as part of initialization before saving the connection.
+
+Open the app and confirm the expected company and its records. If the app reports a migration error, use the read-only schema status command in the bundle's `docs/database-upgrades.md` to diagnose it. The standalone `--apply` command is for separately approved recovery work.
+
+## Uninstall TaxManager on Windows
+
+Confirm the installation folder and downtime with the operator. For bundles that include it, run the installed `tools\nssm\uninstall-tax-manager.cmd` by its full path from an Administrator Command Prompt outside the app directory. Set `INSTALL_ROOT` for a custom installation path. This removes the app, service registrations, updater task, installer firewall rules and shortcuts. The runtime folder is retained. Use `--purge-data` only with explicit approval to delete the local runtime folder.
+
+On older installs, use **TaxManager Web Services** in Windows Installed Apps when present. For an older ZIP install, use the full uninstall command from an incoming bundle that includes it, with `INSTALL_ROOT` set to the installed app folder. The older `tax-manager-service.cmd remove` command only removes registrations.
 
 ## Automatic web updates
 
