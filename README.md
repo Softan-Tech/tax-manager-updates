@@ -13,7 +13,7 @@ If the operator gave you this repo URL and asked you to install TaxManager, foll
 
 1. [Download the current Windows x64 installer ZIP](https://github.com/Softan-Tech/tax-manager-updates/releases/download/client-setup-550ccfd/tax-manager-v2.0.1-CLIENT-SETUP-20261216-004059.zip) and extract it. Reuse the extracted copy if available.
 2. In the included `ecosystem.config.js`, set `SERVER_HOST` to the server's static IP and add `VITE_API_URL: 'http://<server-ip>:5277'` in the server's `env` block.
-3. Run `tools\nssm\install-tax-manager.cmd` as Administrator. Open `http://<server-ip>:5173/` once. If the installer fails, report the specific error and diagnose that step.
+3. Run `tools\nssm\install-tax-manager.cmd` as Administrator. If multiple Node copies are installed, set `NODE_EXE` to the full path of the compatible `node.exe` first. Open `http://<server-ip>:5173/` once. If the installer fails, report the specific error and diagnose that step.
 4. Set the primary database and have the operator sign in and complete **Companies**. For terminal-only setup, use the [runtime file steps](#set-the-primary-database-from-the-filesystem). If they fail, ask the operator to use **Setup → Primary DB → Save Runtime DB**. Keep credentials on the client machine.
 
 The linked ZIP is the manual installer with automatic updates disabled. These steps are the current guide for Windows agents.
