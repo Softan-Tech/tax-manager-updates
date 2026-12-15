@@ -5,44 +5,18 @@ separately in a private repository. This repository does not contain application
 
 ## Install with a Windows agent
 
-Give the Windows agent this page and the server address. Use this prompt.
+If the operator gave you this repo URL and asked you to install TaxManager, follow the four steps below. Ask for the server's static IP if it is missing.
 
-> Do the five **Fresh NSSM setup** steps below on this machine. Reuse the extracted bootstrap if available. Show me the planned file edits, installer command, and primary database target together for approval. Once approved, install the services and set the primary database through the runtime file. Use the browser fallback if you cannot complete the file-based step. Report an install failure with the exact error and keep credentials out of the transcript.
+**Use the Node already installed. Node.js 24 is the minimum. Node 26 and other newer versions are accepted.** Check `node --version` once in the Administrator terminal and use the existing Node and Yarn Classic 1.22. Leave Node and NVM untouched. If no compatible Node is available, ask the operator to install [Node.js 24 or newer x64](https://nodejs.org/en/download) before continuing.
 
 ## Fresh NSSM setup
 
-This is the first NSSM install with a new TaxManager database, even if there is an older standalone copy. You need Windows x64, Node.js 24 or newer x64, and Yarn Classic 1.22. Use the installed Node if it meets the requirement. If the installer reports Node is missing or incompatible, ask the operator to [download and install a compatible version](https://nodejs.org/en/download) before proceeding.
+1. [Download the current Windows x64 installer ZIP](https://github.com/Softan-Tech/tax-manager-updates/releases/download/client-setup-550ccfd/tax-manager-v2.0.1-CLIENT-SETUP-20261216-004059.zip) and extract it. Reuse the extracted copy if available.
+2. In the included `ecosystem.config.js`, set `SERVER_HOST` to the server's static IP and add `VITE_API_URL: 'http://<server-ip>:5277'` in the server's `env` block.
+3. Run `tools\nssm\install-tax-manager.cmd` as Administrator. Open `http://<server-ip>:5173/` once. If the installer fails, report the specific error and diagnose that step.
+4. Set the primary database and have the operator sign in and complete **Companies**. For terminal-only setup, use the [runtime file steps](#set-the-primary-database-from-the-filesystem). If they fail, ask the operator to use **Setup → Primary DB → Save Runtime DB**. Keep credentials on the client machine.
 
-1. Use the extracted current bootstrap folder if available. Otherwise, download the **Windows x64 bootstrap ZIP** linked in the [stable release notes](https://github.com/Softan-Tech/tax-manager-updates/releases/tag/stable) and extract it.
-2. Create or edit `ecosystem.config.js` in the extracted folder next to `tools`. Set `host` below to the server's assigned LAN IP, or `127.0.0.1` for access on the server only.
-
-   ```js
-   const host = '192.168.1.20'
-
-   module.exports = {
-     apps: [
-       {
-         name: 'tax-manager-server',
-         env: {
-           SERVER_HOST: host,
-           SERVER_PORT: 5277,
-           PUBLIC_HOST: host,
-           VITE_API_URL: `http://${host}:5277`,
-         },
-       },
-       {
-         name: 'tax-manager-ui',
-         env: { TAX_MANAGER_UI_HOST: host, TAX_MANAGER_UI_PORT: 5173 },
-       },
-     ],
-   }
-   ```
-
-   NSSM uses this API URL for the UI's upstream connection. TaxManagerUI generates the browser's `/config.js` automatically so browser requests use the same origin as the UI.
-
-3. From the extracted folder, run `tools\nssm\install-tax-manager.cmd` in an Administrator Command Prompt.
-4. Set the primary database in the [runtime file](#set-the-primary-database-from-the-filesystem) and restart `TaxManagerServer`. This step can run from the terminal.
-5. Give the operator `http://<host>:5173/` for sign-in and setup under **Companies**. Company ERP and DigiTax settings are saved in the TaxManager database.
+The linked ZIP is the manual installer with automatic updates disabled. These steps are the current guide for Windows agents.
 
 ### Set the primary database from the filesystem
 
@@ -79,8 +53,7 @@ The updater applies a higher version when the signed stable manifest, the Window
 
 ## Downloads and Feeds
 
-Use the [stable release](https://github.com/Softan-Tech/tax-manager-updates/releases/tag/stable)
-to download the Windows NSSM bootstrap and see the current release assets.
+For a fresh install, use the ZIP linked under [Fresh NSSM setup](#fresh-nssm-setup). Existing stable enrollments use the [stable release](https://github.com/Softan-Tech/tax-manager-updates/releases/tag/stable).
 
 - Desktop update feed: `https://github.com/Softan-Tech/tax-manager-updates/releases/download/stable`
 - Signed web manifest: `https://github.com/Softan-Tech/tax-manager-updates/releases/download/stable/latest-web.json`
