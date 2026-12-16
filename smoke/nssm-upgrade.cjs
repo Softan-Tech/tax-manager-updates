@@ -11,7 +11,7 @@ const archive = process.argv[2]
 const install = process.env.INSTALL_ROOT
 const runtime = process.env.TAX_MANAGER_HOME
 const previousVersion = process.env.BASELINE_VERSION
-const version = '2.1.6'
+const version = '2.1.7'
 const tools = path.join(install, 'tools/nssm')
 const server = 'http://127.0.0.1:5277'
 const ui = 'http://127.0.0.1:5173'
@@ -147,9 +147,21 @@ async function verifyImmediateInstall(assertRecord) {
   }
   assert.equal(fs.existsSync(path.join(runtime, 'updates/manual-update.json')), false)
 
+  async function readCheckHistory() {
+    const response = await fetch(api + '/software-update/last-check', { headers, signal: AbortSignal.timeout(5000) })
+    assert.equal(response.status, 200)
+    const history = await response.json()
+    assert.equal(history.supported, true)
+    return history.lastCheck
+  }
+  assert.equal(await readCheckHistory(), null)
   const available = await fetch(api + '/software-update', { headers, signal: AbortSignal.timeout(35000) })
   assert.equal(available.status, 200)
   assert.deepEqual(await available.json(), { status: 'available', installedVersion: previousVersion, availableVersion: version })
+  const browserCheck = await readCheckHistory()
+  assert.equal(browserCheck.status, 'ok')
+  assert.ok(Number.isFinite(Date.parse(browserCheck.checkedAt)))
+  assert.deepEqual(await readCheckHistory(), browserCheck)
 
   const queued = await request(true)
   const accepted = await queued.json()
@@ -169,6 +181,23 @@ async function verifyImmediateInstall(assertRecord) {
   assertRecord()
   assert.deepEqual(fs.readFileSync(enrollmentPath), enrollment)
   console.log('Confirmed Update now started the existing Windows scheduled task outside its maintenance hour and preserved the enrollment and database record.')
+  const immediateCheck = await readCheckHistory()
+  assert.equal(immediateCheck.status, 'ok')
+  assert.ok(Date.parse(immediateCheck.checkedAt) > Date.parse(browserCheck.checkedAt))
+  await waitFor(async () => execFileSync(powershell, [
+    '-NoProfile', '-NonInteractive', '-Command',
+    "(Get-ScheduledTask -TaskName 'TaxManagerUpdater').State",
+  ], { encoding: 'utf8', timeout: 15000 }).trim() === 'Ready', 30000)
+
+  const scheduler = path.join(process.env.SystemRoot, 'System32', 'schtasks.exe')
+  execFileSync(scheduler, ['/Run', '/TN', 'TaxManagerUpdater'], { stdio: 'inherit', timeout: 15000 })
+  await waitFor(async () => {
+    const lastCheck = await readCheckHistory()
+    return lastCheck.status === 'ok' && Date.parse(lastCheck.checkedAt) > Date.parse(immediateCheck.checkedAt)
+  }, 60000)
+  await healthy(version)
+  assert.deepEqual(fs.readFileSync(enrollmentPath), enrollment)
+  console.log('Last checked refreshed for the browser and the Windows task and remained available after the service restart.')
 }
 
 async function check() {
