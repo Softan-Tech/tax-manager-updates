@@ -11,7 +11,7 @@ const archive = process.argv[2]
 const install = process.env.INSTALL_ROOT
 const runtime = process.env.TAX_MANAGER_HOME
 const previousVersion = process.env.BASELINE_VERSION
-const version = '2.1.5'
+const version = '2.1.6'
 const tools = path.join(install, 'tools/nssm')
 const server = 'http://127.0.0.1:5277'
 const ui = 'http://127.0.0.1:5173'
@@ -73,6 +73,102 @@ async function healthy(expected, uiProbe = probeWebRelease) {
     return true
   })
   assert.equal(fs.existsSync(path.join(runtime, 'update-maintenance.json')), false)
+}
+
+async function verifyImmediateInstall(assertRecord) {
+  const powershell = path.join(process.env.SystemRoot, 'System32/WindowsPowerShell/v1.0/powershell.exe')
+  const nssm = path.join(tools, 'nssm.exe')
+  const service = (action, name) => execFileSync(nssm, [action, name], { stdio: 'inherit' })
+
+  // Exercise the candidate backend and runner with an older installed version
+  // on this disposable machine, then apply the exact signed candidate again.
+  service('stop', 'TaxManagerUI')
+  service('stop', 'TaxManagerServer')
+  const packagePath = path.join(install, 'package.json')
+  fs.writeFileSync(packagePath, JSON.stringify({ ...readJson(packagePath), version: previousVersion }))
+  service('start', 'TaxManagerServer')
+  service('start', 'TaxManagerUI')
+  await healthy(previousVersion)
+
+  const feed = `https://raw.githubusercontent.com/${process.env.GITHUB_REPOSITORY}/${process.env.GITHUB_SHA}/smoke/candidate-manifest.json`
+  const publicKey = path.join(runtime, 'smoke-public-key.pem')
+  fs.writeFileSync(publicKey, installedChannel.publicKey)
+  const maintenanceHour = (new Date().getHours() + 12) % 24
+  execFileSync(powershell, [
+    '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
+    '-File', path.join(tools, 'configure-updates.ps1'),
+    '-InstallRoot', install, '-RuntimeHome', runtime, '-NodePath', process.execPath,
+    '-ManifestUrl', feed, '-PublicKeyPath', publicKey, '-MaintenanceHour', String(maintenanceHour),
+    '-ServerHost', '127.0.0.1', '-UiHost', '127.0.0.1',
+  ], { stdio: 'inherit', timeout: 60000 })
+  const enrollmentPath = path.join(runtime, 'updates/config.json')
+  const enrollment = fs.readFileSync(enrollmentPath)
+  assert.equal(JSON.parse(enrollment).maintenanceHour, maintenanceHour)
+
+  const credentials = readJson(path.join(runtime, 'config.json')).app
+  const api = ui + '/api/v1'
+  const csrf = await fetch(api + '/csrf-token', { signal: AbortSignal.timeout(5000) })
+  assert.equal(csrf.status, 200)
+  const { csrfToken } = await csrf.json()
+  const cookie = csrf.headers.getSetCookie().map(value => value.split(';', 1)[0]).join('; ')
+  const headers = { 'Content-Type': 'application/json', Cookie: cookie, 'X-CSRF-TOKEN': csrfToken }
+  const login = await fetch(api + '/auth/login', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ email: credentials.APP_ADMIN_EMAIL, password: credentials.APP_ADMIN_PASSWORD }),
+    signal: AbortSignal.timeout(10000),
+  })
+  assert.equal(login.status, 200)
+  const { token, user } = await login.json()
+  assert.equal(typeof token, 'string')
+  const userId = Number(user.id)
+  assert.ok(Number.isSafeInteger(userId) && userId > 0)
+
+  const request = (confirmed, requestHeaders = headers) => fetch(api + '/software-update/install', {
+    method: 'POST',
+    headers: requestHeaders,
+    body: JSON.stringify({ version, confirmed }),
+    signal: AbortSignal.timeout(45000),
+  })
+  const unauthorized = await request(true)
+  assert.equal(unauthorized.status, 401)
+  await unauthorized.body?.cancel()
+  headers.Authorization = `Bearer ${token}`
+  const notConfirmed = await request(false)
+  assert.equal(notConfirmed.status, 422)
+  await notConfirmed.body?.cancel()
+  sqlite(`UPDATE users SET is_admin = 0 WHERE id = ${userId}`)
+  try {
+    const forbidden = await request(true)
+    assert.equal(forbidden.status, 403)
+    await forbidden.body?.cancel()
+  } finally {
+    sqlite(`UPDATE users SET is_admin = 1 WHERE id = ${userId}`)
+  }
+  assert.equal(fs.existsSync(path.join(runtime, 'updates/manual-update.json')), false)
+
+  const available = await fetch(api + '/software-update', { headers, signal: AbortSignal.timeout(35000) })
+  assert.equal(available.status, 200)
+  assert.deepEqual(await available.json(), { status: 'available', installedVersion: previousVersion, availableVersion: version })
+
+  const queued = await request(true)
+  const accepted = await queued.json()
+  assert.equal(queued.status, 202, JSON.stringify(accepted))
+  assert.ok(['queued', 'installing', 'installed'].includes(accepted.status))
+  await waitFor(async () => {
+    const response = await fetch(api + '/software-update/install', { headers, signal: AbortSignal.timeout(5000) })
+    if (response.status !== 200) return false
+    const status = await response.json()
+    if (status.status === 'failed') {
+      intentionalFailure.message = status.message
+      throw intentionalFailure
+    }
+    return status.status === 'installed' && status.version === version
+  }, 180000)
+  await healthy(version)
+  assertRecord()
+  assert.deepEqual(fs.readFileSync(enrollmentPath), enrollment)
+  console.log('Confirmed Update now started the existing Windows scheduled task outside its maintenance hour and preserved the enrollment and database record.')
 }
 
 async function check() {
@@ -151,6 +247,7 @@ async function check() {
   assert.equal(status.mode, 'monitor')
   assert.equal(status.status, 'unconfigured')
   assert.equal(status.allowed, true)
+  if (Number(process.versions.node.split('.')[0]) === 26) await verifyImmediateInstall(assertRecord)
   console.log(`Windows ${process.version}: successful update ${previousVersion} to ${version}, services healthy, database record preserved, Setup Licensing in monitor mode, SHA-256 ${release.sha256}.`)
 }
 

@@ -1,7 +1,7 @@
-name: Windows 2.1.5 stable candidate verification
+name: Windows 2.1.6 stable candidate verification
 on:
   push:
-    branches: [codex/windows-release-2.1.5]
+    branches: [codex/windows-release-2.1.6]
 permissions:
   contents: read
 jobs:
@@ -14,11 +14,11 @@ jobs:
       matrix:
         include:
           - node: '26'
-            baseline: '2.1.4'
-            sha256: 'ac0781e07a3dc0860356a919145d27302dba5c32bf3d41bf54e1dcf79ede336c'
+            baseline: '2.1.5'
+            sha256: 'f5f19ee725973d83aace18fb8365b0095466421693c7f248454b70a6d08ddc94'
           - node: '24'
-            baseline: '2.1.4'
-            sha256: 'ac0781e07a3dc0860356a919145d27302dba5c32bf3d41bf54e1dcf79ede336c'
+            baseline: '2.1.5'
+            sha256: 'f5f19ee725973d83aace18fb8365b0095466421693c7f248454b70a6d08ddc94'
     steps:
       - uses: actions/checkout@v6
         with:
@@ -46,9 +46,9 @@ jobs:
           $env:PUBLIC_HOST = '127.0.0.1'
           $env:TAX_MANAGER_UI_HOST = '127.0.0.1'
           $helper = Join-Path $env:INSTALL_ROOT 'tools/nssm/tax-manager-service.cmd'
-          Invoke-WebRequest -Uri "$assetRoot/tax-manager-v2.1.4-WINDOWS-X64-UPDATE-R1.zip" -OutFile $old
+          Invoke-WebRequest -Uri "$assetRoot/tax-manager-v2.1.5-WINDOWS-X64-UPDATE.zip" -OutFile $old
           if ((Get-FileHash $old).Hash -ne $env:BASELINE_SHA256) { throw 'Baseline ZIP hash mismatch.' }
-          Invoke-WebRequest -Uri "$assetRoot/tax-manager-v2.1.5-WINDOWS-X64-UPDATE.zip" -OutFile $new
+          Invoke-WebRequest -Uri "$assetRoot/tax-manager-v2.1.6-WINDOWS-X64-UPDATE.zip" -OutFile $new
           New-Item -ItemType Directory -Path $env:INSTALL_ROOT | Out-Null
           tar.exe -xf $old -C $env:INSTALL_ROOT
           if ($LASTEXITCODE -ne 0) { throw 'Baseline ZIP extraction failed.' }
@@ -64,8 +64,11 @@ jobs:
               Write-Host $_.Name
               Get-Content $_.FullName -Tail 30
             }
+            $updaterLog = Join-Path $env:TAX_MANAGER_HOME 'updates/updater.log'
+            if (Test-Path $updaterLog) { Get-Content $updaterLog -Tail 45 }
             throw
           } finally {
+            Get-ScheduledTask -TaskName TaxManagerUpdater -ErrorAction SilentlyContinue | Unregister-ScheduledTask -Confirm:$false
             & $helper stop
             & $helper remove --keep-updater
             if ($LASTEXITCODE -ne 0) { throw 'The shipped service helper failed to remove the services.' }
