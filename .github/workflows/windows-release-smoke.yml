@@ -48,7 +48,7 @@ jobs:
           $helper = Join-Path $env:INSTALL_ROOT 'tools/nssm/tax-manager-service.cmd'
           Invoke-WebRequest -Uri "$assetRoot/tax-manager-v$env:BASELINE_VERSION-WINDOWS-X64-UPDATE.zip" -OutFile $old
           if ((Get-FileHash $old).Hash -ne $env:BASELINE_SHA256) { throw 'Baseline ZIP hash mismatch.' }
-          Invoke-WebRequest -Uri "$assetRoot/tax-manager-v2.1.4-WINDOWS-X64-UPDATE.zip" -OutFile $new
+          Invoke-WebRequest -Uri "$assetRoot/tax-manager-v2.1.4-WINDOWS-X64-UPDATE-R1.zip" -OutFile $new
           New-Item -ItemType Directory -Path $env:INSTALL_ROOT | Out-Null
           tar.exe -xf $old -C $env:INSTALL_ROOT
           if ($LASTEXITCODE -ne 0) { throw 'Baseline ZIP extraction failed.' }
@@ -68,4 +68,8 @@ jobs:
           } finally {
             & $helper stop
             & $helper remove --keep-updater
+            if ($LASTEXITCODE -ne 0) { throw 'The shipped service helper failed to remove the services.' }
+            if (Get-Service -Name TaxManagerServer,TaxManagerUI -ErrorAction SilentlyContinue) {
+              throw 'TaxManager services were still registered after cleanup.'
+            }
           }
