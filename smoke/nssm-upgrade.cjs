@@ -19,12 +19,13 @@ const database = path.join(runtime, 'database.sqlite')
 const { update, verifyManifest } = require(path.join(tools, 'web-updater.js'))
 const { probe, probeWebRelease } = require(path.join(tools, 'local-service-probes.js'))
 const readJson = filename => JSON.parse(fs.readFileSync(filename, 'utf8'))
+const installedChannel = readJson(path.join(tools, 'update-channel.json'))
 const config = {
   installRoot: install,
   runtimeHome: runtime,
   channel: 'stable',
-  manifestUrl: 'https://github.com/Softan-Tech/tax-manager-updates/releases/download/stable/latest-web.json',
-  publicKey: fs.readFileSync(path.join(__dirname, 'stable-public.pem'), 'utf8'),
+  manifestUrl: installedChannel.manifestUrl,
+  publicKey: installedChannel.publicKey,
   serverStatusUrl: server + '/api/v1/update-status',
   uiHealthUrl: ui + '/health',
   yarnPath: null,
@@ -81,8 +82,7 @@ async function check() {
   assert.equal(release.version, version)
   assert.equal(createHash('sha256').update(fs.readFileSync(archive)).digest('hex'), release.sha256)
   assert.equal(readJson(path.join(install, 'package.json')).version, previousVersion)
-  const channel = readJson(path.join(tools, 'update-channel.json'))
-  assert.equal(channel.autoUpdates, true)
+  assert.equal(installedChannel.autoUpdates, true)
   await healthy(previousVersion)
   sqlite('CREATE TABLE release_smoke_guard (marker TEXT NOT NULL)')
   sqlite("INSERT INTO release_smoke_guard VALUES ('existing record')")
