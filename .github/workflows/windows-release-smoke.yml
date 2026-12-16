@@ -1,0 +1,71 @@
+name: Windows 2.1.4 stable candidate verification
+on:
+  push:
+    branches: [codex/windows-release-2.1.4]
+permissions:
+  contents: read
+jobs:
+  upgrade:
+    name: Windows Node ${{ matrix.node }} from ${{ matrix.baseline }}
+    runs-on: windows-2025
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - node: '26'
+            baseline: '2.1.2'
+            sha256: '2781e46feda581f587fb221b10890647b88e3f19d5ca59d7c3f8da6cc6577cec'
+          - node: '24'
+            baseline: '2.1.3'
+            sha256: '2a20822634b2b7ac60458c1672d49b6e0e46b81629808aea30c5b1df40f70ece'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      - name: Test production NSSM update and rollback against the signed candidate
+        shell: pwsh
+        env:
+          BASELINE_VERSION: ${{ matrix.baseline }}
+          BASELINE_SHA256: ${{ matrix.sha256 }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          node --version
+          $assetRoot = 'https://github.com/Softan-Tech/tax-manager-updates/releases/download/stable'
+          $old = Join-Path $env:RUNNER_TEMP 'taxmanager-baseline.zip'
+          $new = Join-Path $env:RUNNER_TEMP 'taxmanager-candidate.zip'
+          $env:INSTALL_ROOT = Join-Path $env:RUNNER_TEMP 'TaxManagerInstalled'
+          $env:TAX_MANAGER_HOME = Join-Path $env:RUNNER_TEMP 'TaxManagerRuntime'
+          $env:TAX_MANAGER_LOG_DIR = Join-Path $env:TAX_MANAGER_HOME 'logs'
+          $env:NODE_EXE = (Get-Command node.exe).Source
+          $env:SERVER_HOST = '127.0.0.1'
+          $env:PUBLIC_HOST = '127.0.0.1'
+          $env:TAX_MANAGER_UI_HOST = '127.0.0.1'
+          $helper = Join-Path $env:INSTALL_ROOT 'tools/nssm/tax-manager-service.cmd'
+          Invoke-WebRequest -Uri "$assetRoot/tax-manager-v$env:BASELINE_VERSION-WINDOWS-X64-UPDATE.zip" -OutFile $old
+          if ((Get-FileHash $old).Hash -ne $env:BASELINE_SHA256) { throw 'Baseline ZIP hash mismatch.' }
+          Invoke-WebRequest -Uri "$assetRoot/tax-manager-v2.1.4-WINDOWS-X64-UPDATE.zip" -OutFile $new
+          New-Item -ItemType Directory -Path $env:INSTALL_ROOT | Out-Null
+          tar.exe -xf $old -C $env:INSTALL_ROOT
+          if ($LASTEXITCODE -ne 0) { throw 'Baseline ZIP extraction failed.' }
+          try {
+            & $helper install
+            if ($LASTEXITCODE -ne 0) { throw 'Service registration failed.' }
+            & $helper start
+            if ($LASTEXITCODE -ne 0) { throw 'Baseline services failed to start.' }
+            node smoke/nssm-upgrade.cjs $new
+            if ($LASTEXITCODE -ne 0) { throw 'Windows upgrade smoke test failed.' }
+          } catch {
+            Get-ChildItem $env:TAX_MANAGER_LOG_DIR -Filter '*.log' -ErrorAction SilentlyContinue | ForEach-Object {
+              Write-Host $_.Name
+              Get-Content $_.FullName -Tail 30
+            }
+            throw
+          } finally {
+            & $helper stop
+            & $helper remove --keep-updater
+          }
