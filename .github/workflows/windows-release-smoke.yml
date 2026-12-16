@@ -49,12 +49,12 @@ jobs:
           $helper = Join-Path $env:INSTALL_ROOT 'tools/nssm/tax-manager-service.cmd'
           Invoke-WebRequest -Uri "$assetRoot/tax-manager-v2.1.6-WINDOWS-X64-UPDATE.zip" -OutFile $old
           if ((Get-FileHash $old).Hash -ne $env:BASELINE_SHA256) { throw 'Baseline ZIP hash mismatch.' }
-          for ($attempt = 0; $attempt -lt 20; $attempt++) {
+          for ($attempt = 0; $attempt -lt 48; $attempt++) {
             try {
               Invoke-WebRequest -Uri "$assetRoot/tax-manager-v2.1.7-WINDOWS-X64-UPDATE.zip" -OutFile $new
               break
             } catch {
-              if ($attempt -eq 19) { throw }
+              if ($attempt -eq 47) { throw }
               Start-Sleep -Seconds 15
             }
           }
